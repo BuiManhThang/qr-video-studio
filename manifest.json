@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "QR Video Studio",
+  "version": "1.0.0",
+  "description": "Tạo chuỗi QR dạng video để quay màn hình, giải mã video QR thành văn bản hoàn chỉnh, và tạo/giải mã ảnh QR thông thường.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Mở QR Video Studio",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": []
+}

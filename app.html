@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Video Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header & Tabs -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="QR Video Studio" class="brand-icon" />
+        <div>
+          <h1>QR Video Studio</h1>
+          <p class="subtitle">Truyền &amp; giải mã văn bản qua chuỗi QR Video • 100% Offline</p>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="encode-video" role="tab" aria-selected="true">
+          <span class="tab-icon">▶</span> Tạo QR Video
+        </button>
+        <button class="tab-btn" data-tab="decode-video" role="tab" aria-selected="false">
+          <span class="tab-icon">🔍</span> Giải mã Video QR
+        </button>
+        <button class="tab-btn" data-tab="standard-qr" role="tab" aria-selected="false">
+          <span class="tab-icon">▦</span> QR Ảnh thường
+        </button>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== TAB 1: ENCODE QR VIDEO ==================== -->
+      <section id="tab-encode-video" class="tab-panel active">
+        <div class="grid-2col">
+          <!-- Left: Input & Settings -->
+          <div class="card">
+            <div class="card-header">
+              <h2>1. Nhập văn bản nguồn</h2>
+              <div class="header-actions">
+                <label class="btn btn-sm btn-ghost" title="Tải nội dung từ file văn bản">
+                  📂 Mở file text
+                  <input type="file" id="ev-file-input" accept=".txt,.json,.md,.csv,.js,.ts,.py,.html,.css,.xml,.yaml,.yml,.log" hidden />
+                </label>
+                <button id="ev-clear-btn" class="btn btn-sm btn-ghost">Xóa</button>
+              </div>
+            </div>
+
+            <textarea
+              id="ev-text-input"
+              class="code-textarea"
+              rows="10"
+              placeholder="Dán hoặc nhập văn bản cần chuyển thành chuỗi QR Video (hỗ trợ Tiếng Việt, code, JSON, emoji...)..."
+            ></textarea>
+
+            <div class="meta-bar" id="ev-input-stats">
+              <span>0 ký tự</span>
+              <span>•</span>
+              <span>0 bytes UTF-8</span>
+            </div>
+
+            <div class="settings-grid">
+              <label class="field">
+                <span>Tốc độ phát (FPS)</span>
+                <select id="ev-fps">
+                  <option value="1">1 FPS (Rất chậm / siêu chắc)</option>
+                  <option value="2">2 FPS (Chậm)</option>
+                  <option value="3" selected>3 FPS (Khuyên dùng)</option>
+                  <option value="5">5 FPS (Nhanh)</option>
+                  <option value="8">8 FPS (Rất nhanh)</option>
+                  <option value="10">10 FPS (Tối đa)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Độ dài mỗi mảnh (Chunk)</span>
+                <select id="ev-chunk-size">
+                  <option value="180">180 ký tự (QR thoáng, cực dễ quét)</option>
+                  <option value="350" selected>350 ký tự (Cân bằng)</option>
+                  <option value="550">550 ký tự (Ít frame hơn)</option>
+                  <option value="850">850 ký tự (Mật độ cao)</option>
+                  <option value="1200">1200 ký tự (Cần QR to / Fullscreen)</option>
+                  <option value="1600">1600 ký tự (Tối đa, màn hình nét)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Bố cục lưới QR (Grid)</span>
+                <select id="ev-grid">
+                  <option value="1x1" selected>1 × 1 (1 QR / khung)</option>
+                  <option value="2x1">2 × 1 (2 QR / khung • Nhanh x2)</option>
+                  <option value="2x2">2 × 2 (4 QR / khung • Nhanh x4)</option>
+                  <option value="3x2">3 × 2 (6 QR / khung • Màn rộng 16:9)</option>
+                  <option value="3x3">3 × 3 (9 QR / khung • Toàn màn hình)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Độ phân giải QR (Canvas)</span>
+                <select id="ev-qr-size">
+                  <option value="720">720 px (Gọn)</option>
+                  <option value="960">960 px (Tiêu chuẩn)</option>
+                  <option value="1280" selected>1280 px (HD • Khuyên dùng)</option>
+                  <option value="1600">1600 px (Rất nét / Grid lớn)</option>
+                  <option value="1920">1920 px (Full HD / 2K-4K)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Mức sửa lỗi (EC Level)</span>
+                <select id="ev-ec-level">
+                  <option value="L">L (7% - Gọn nhất)</option>
+                  <option value="M" selected>M (15% - Khuyên dùng)</option>
+                  <option value="Q">Q (25% - Chống mờ tốt)</option>
+                  <option value="H">H (30% - Bền nhất)</option>
+                </select>
+              </label>
+
+              <div class="field toggles-field">
+                <span>Tùy chọn</span>
+                <div class="toggle-group">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="ev-gzip" checked /> Nén Gzip
+                  </label>
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="ev-loop" checked /> Lặp lại
+                  </label>
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="ev-footer" checked /> Hiện số khung
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button id="ev-generate-btn" class="btn btn-primary">⚡ Tạo chuỗi QR</button>
+              <button id="ev-export-webm-btn" class="btn btn-secondary" disabled title="Xuất trực tiếp thành file video .webm">
+                🎬 Xuất Video (.webm)
+              </button>
+            </div>
+
+            <div id="ev-export-status" class="status-banner hidden"></div>
+          </div>
+
+          <!-- Right: QR Video Player Stage -->
+          <div class="card stage-card" id="ev-stage-card">
+            <div class="card-header">
+              <h2>2. Trình phát QR Video</h2>
+              <div class="header-actions">
+                <span id="ev-session-badge" class="badge hidden"></span>
+                <button id="ev-fullscreen-btn" class="btn btn-sm btn-ghost" disabled title="Toàn màn hình để quay video gọn đẹp">
+                  ⛶ Toàn màn hình
+                </button>
+              </div>
+            </div>
+
+            <div class="qr-stage" id="ev-qr-stage">
+              <div id="ev-countdown-overlay" class="countdown-overlay hidden">3</div>
+              <canvas id="ev-canvas" width="480" height="480"></canvas>
+              <div id="ev-empty-state" class="empty-state">
+                <div class="empty-icon">▦</div>
+                <p>Nhập văn bản bên trái rồi bấm <strong>Tạo chuỗi QR</strong></p>
+              </div>
+            </div>
+
+            <div class="player-controls">
+              <div class="scrubber-row">
+                <span id="ev-frame-counter" class="mono">0 / 0</span>
+                <input type="range" id="ev-scrubber" min="1" max="1" value="1" disabled />
+                <span id="ev-duration-label" class="mono">0.0s</span>
+              </div>
+
+              <div class="control-buttons">
+                <button id="ev-prev-btn" class="btn btn-ghost" disabled title="Khung trước">⏮</button>
+                <button id="ev-play-btn" class="btn btn-success" disabled>▶ Phát</button>
+                <button id="ev-countdown-play-btn" class="btn btn-ghost" disabled title="Đếm ngược 3 giây rồi mới phát để kịp bấm quay màn hình">
+                  ⏱ Đếm ngược 3s &amp; Phát
+                </button>
+                <button id="ev-next-btn" class="btn btn-ghost" disabled title="Khung tiếp theo">⏭</button>
+              </div>
+            </div>
+
+            <p class="hint-text">
+              💡 Mẹo quay màn hình: Bấm <strong>Toàn màn hình</strong> + <strong>Đếm ngược 3s &amp; Phát</strong>, để tốc độ <strong>2–3 FPS</strong> và quay đủ ít nhất 1 vòng lặp để giải mã chính xác 100%.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: DECODE QR VIDEO ==================== -->
+      <section id="tab-decode-video" class="tab-panel">
+        <div class="grid-2col">
+          <!-- Left: Video Upload & Scan Controls -->
+          <div class="card">
+            <div class="card-header">
+              <h2>1. Tải video chứa QR</h2>
+              <button id="dv-reset-btn" class="btn btn-sm btn-ghost">Làm mới</button>
+            </div>
+
+            <div id="dv-dropzone" class="dropzone">
+              <input type="file" id="dv-file-input" accept="video/*" hidden />
+              <div class="dropzone-icon">🎥</div>
+              <p><strong>Kéo thả file video vào đây</strong> hoặc bấm để chọn</p>
+              <span class="dropzone-sub">Hỗ trợ MP4, WebM, MOV, MKV... (xử lý hoàn toàn trên máy bạn)</span>
+            </div>
+
+            <div id="dv-video-info" class="video-preview-box hidden">
+              <video id="dv-video" muted playsinline preload="metadata"></video>
+              <div class="video-meta" id="dv-video-meta"></div>
+            </div>
+
+            <div class="settings-grid">
+              <label class="field">
+                <span>Tần suất quét (Sample FPS)</span>
+                <select id="dv-sample-fps">
+                  <option value="4">4 khung/giây (Nhanh)</option>
+                  <option value="6" selected>6 khung/giây (Cân bằng)</option>
+                  <option value="10">10 khung/giây (Kỹ hơn)</option>
+                  <option value="15">15 khung/giây (Rất kỹ)</option>
+                  <option value="20">20 khung/giây (Siêu kỹ)</option>
+                </select>
+              </label>
+
+              <div class="field toggles-field">
+                <span>Tùy chọn quét</span>
+                <div class="toggle-group">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="dv-auto-stop" checked /> Tự dừng khi đủ mảnh
+                  </label>
+                  <label class="checkbox-label" title="Dừng quét ngay lập tức nếu phát hiện video bị nhảy cóc/bỏ sót mảnh QR">
+                    <input type="checkbox" id="dv-stop-on-missing" /> Dừng khi phát hiện thiếu mảnh
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button id="dv-start-btn" class="btn btn-primary" disabled>🔍 Bắt đầu giải mã</button>
+              <button id="dv-stop-btn" class="btn btn-danger hidden">⏹ Dừng quét</button>
+            </div>
+
+            <div id="dv-progress-wrap" class="progress-wrap hidden">
+              <div class="progress-header">
+                <span id="dv-progress-text">Đang chuẩn bị...</span>
+                <span id="dv-progress-pct" class="mono">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="dv-progress-fill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Chunk Map & Restored Text -->
+          <div class="card">
+            <div class="card-header">
+              <h2>2. Tiến độ ghép mảnh &amp; Kết quả</h2>
+              <span id="dv-status-badge" class="badge hidden"></span>
+            </div>
+
+            <div id="dv-chunk-section" class="chunk-section hidden">
+              <div class="chunk-stats">
+                <span id="dv-chunk-summary">Đã thu: 0 / 0 mảnh</span>
+                <span id="dv-session-info" class="mono"></span>
+              </div>
+              <div id="dv-chunk-grid" class="chunk-grid"></div>
+            </div>
+
+            <div id="dv-result-banner" class="status-banner hidden"></div>
+
+            <textarea
+              id="dv-output-text"
+              class="code-textarea"
+              rows="12"
+              readonly
+              placeholder="Văn bản sau khi giải mã và ghép hoàn chỉnh sẽ hiển thị tại đây..."
+            ></textarea>
+
+            <div class="action-row">
+              <button id="dv-copy-btn" class="btn btn-primary" disabled>📋 Copy toàn bộ</button>
+              <button id="dv-download-btn" class="btn btn-secondary" disabled>💾 Tải file .txt</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: STANDARD QR IMAGE ==================== -->
+      <section id="tab-standard-qr" class="tab-panel">
+        <div class="grid-2col">
+          <!-- Left: Generate Standard QR -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Tạo ảnh QR thông thường</h2>
+              <button id="sq-clear-btn" class="btn btn-sm btn-ghost">Xóa</button>
+            </div>
+
+            <textarea
+              id="sq-text-input"
+              class="code-textarea"
+              rows="5"
+              placeholder="Nhập nội dung, đường dẫn URL, Wi-Fi, ghi chú..."
+            ></textarea>
+
+            <div class="settings-grid">
+              <label class="field">
+                <span>Kích thước ảnh</span>
+                <select id="sq-size">
+                  <option value="256">256 × 256 px</option>
+                  <option value="384" selected>384 × 384 px</option>
+                  <option value="512">512 × 512 px</option>
+                  <option value="768">768 × 768 px</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Mức sửa lỗi</span>
+                <select id="sq-ec-level">
+                  <option value="L">L (7%)</option>
+                  <option value="M" selected>M (15%)</option>
+                  <option value="Q">Q (25%)</option>
+                  <option value="H">H (30%)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Màu mã QR</span>
+                <input type="color" id="sq-fg-color" value="#000000" />
+              </label>
+
+              <label class="field">
+                <span>Màu nền</span>
+                <input type="color" id="sq-bg-color" value="#ffffff" />
+              </label>
+            </div>
+
+            <div class="qr-stage qr-stage-sm">
+              <canvas id="sq-canvas" width="384" height="384"></canvas>
+              <div id="sq-empty-state" class="empty-state">
+                <div class="empty-icon">▦</div>
+                <p>Nhập nội dung phía trên để tạo QR ngay lập tức</p>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button id="sq-download-btn" class="btn btn-primary" disabled>💾 Tải ảnh PNG</button>
+              <button id="sq-copy-img-btn" class="btn btn-secondary" disabled>📋 Copy ảnh</button>
+            </div>
+          </div>
+
+          <!-- Right: Decode Standard QR Image -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Giải mã ảnh QR</h2>
+              <button id="sq-decode-clear-btn" class="btn btn-sm btn-ghost">Xóa</button>
+            </div>
+
+            <div id="sq-dropzone" class="dropzone">
+              <input type="file" id="sq-file-input" accept="image/*" hidden />
+              <div class="dropzone-icon">🖼️</div>
+              <p><strong>Kéo thả ảnh QR vào đây</strong>, bấm để chọn, hoặc nhấn <kbd>Ctrl+V</kbd></p>
+              <span class="dropzone-sub">Hỗ trợ PNG, JPG, WebP, ảnh chụp màn hình từ Clipboard</span>
+            </div>
+
+            <div id="sq-preview-wrap" class="img-preview-wrap hidden">
+              <img id="sq-preview-img" alt="QR Preview" />
+            </div>
+
+            <div id="sq-decode-status" class="status-banner hidden"></div>
+
+            <textarea
+              id="sq-decode-output"
+              class="code-textarea"
+              rows="6"
+              readonly
+              placeholder="Nội dung giải mã từ ảnh QR sẽ hiển thị ở đây..."
+            ></textarea>
+
+            <div class="action-row">
+              <button id="sq-decode-copy-btn" class="btn btn-primary" disabled>📋 Copy nội dung</button>
+              <a id="sq-open-url-btn" class="btn btn-success hidden" target="_blank" rel="noopener noreferrer">
+                ↗ Mở liên kết
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Local offline libraries (Manifest V3 CSP compliant) -->
+  <script src="libs/qrcode.js"></script>
+  <script src="libs/jsQR.js"></script>
+  <script src="js/qr-protocol.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
