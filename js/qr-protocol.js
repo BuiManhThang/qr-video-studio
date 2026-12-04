@@ -358,6 +358,8 @@
   }
 
   let lastJsQRGridHint = null;
+  let lastJsQRFullBounds = null;
+  let lastJsQRCanvasDims = null;
 
   function findBrightBounds(ctx, w, h) {
     const imgData = ctx.getImageData(0, 0, w, h).data;
@@ -419,7 +421,7 @@
     if (typeof root.jsQR !== 'function') return [];
 
     const maxDim = Math.max(sourceCanvas.width, sourceCanvas.height);
-    const scale = maxDim > 1440 ? 1440 / maxDim : 1;
+    const scale = maxDim > 1920 ? 1920 / maxDim : 1;
     const w = Math.round(sourceCanvas.width * scale);
     const h = Math.round(sourceCanvas.height * scale);
 
@@ -432,52 +434,73 @@
     }
 
     const bounds = findBrightBounds(ctx, w, h);
+    const ratio = bounds.w / Math.max(1, bounds.h);
+    const dimsMatch = lastJsQRCanvasDims && lastJsQRCanvasDims.w === w && lastJsQRCanvasDims.h === h;
+    let best = [];
 
-    // Fast path: if a grid layout succeeded on a previous frame and still yields full capacity, return immediately
+    // Fast path: if a grid layout succeeded on a previous frame, try it when aspect ratio / bounds match
     if (lastJsQRGridHint) {
-      const hintRes = scanSubGridWithJsQR(ctx, bounds, lastJsQRGridHint.cols, lastJsQRGridHint.rows, w, h);
-      if (hintRes.length >= lastJsQRGridHint.cols * lastJsQRGridHint.rows) return hintRes;
+      const fullCap = lastJsQRGridHint.cols * lastJsQRGridHint.rows;
+      const hintRatio = lastJsQRGridHint.cols / lastJsQRGridHint.rows;
+      if (Math.abs(hintRatio - ratio) < 0.45) {
+        const hintRes = scanSubGridWithJsQR(ctx, bounds, lastJsQRGridHint.cols, lastJsQRGridHint.rows, w, h);
+        if (hintRes.length >= fullCap) return hintRes;
+        if (hintRes.length > best.length) best = hintRes;
+      }
+
+      // Partial last slide (e.g. only top row filled in 3x2 / 3x3): reuse full-grid bounds only if current bounds fit inside it
+      if (dimsMatch && lastJsQRFullBounds && bounds.h <= lastJsQRFullBounds.h * 1.15 && bounds.w <= lastJsQRFullBounds.w * 1.15) {
+        const fullBoundsRes = scanSubGridWithJsQR(ctx, lastJsQRFullBounds, lastJsQRGridHint.cols, lastJsQRGridHint.rows, w, h);
+        if (fullBoundsRes.length >= fullCap) return fullBoundsRes;
+        if (fullBoundsRes.length > best.length) best = fullBoundsRes;
+      }
     }
 
     // Try full-frame jsQR (handles 1x1 quickly)
     const fullImg = ctx.getImageData(0, 0, w, h);
     const single = root.jsQR(fullImg.data, w, h, { inversionAttempts: 'attemptBoth' });
     if (single && single.data) {
+      if (best.length === 0) best = [single.data];
       const loc = single.location;
       if (loc) {
         const xs = [loc.topLeftCorner.x, loc.topRightCorner.x, loc.bottomRightCorner.x, loc.bottomLeftCorner.x];
         const ys = [loc.topLeftCorner.y, loc.topRightCorner.y, loc.bottomRightCorner.y, loc.bottomLeftCorner.y];
         const boxArea = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
         const boundsArea = Math.max(1, bounds.w * bounds.h);
-        // Single QR fills most of the bright area -> 1x1 frame
-        if (boxArea / boundsArea >= 0.45) {
-          lastJsQRGridHint = null;
+        // Single QR fills most of the bright area -> 1x1 frame (or last slide with 1 QR left)
+        if (boxArea / boundsArea >= 0.45 && best.length <= 1) {
           return [single.data];
         }
-      } else {
+      } else if (best.length <= 1) {
         return [single.data];
       }
     }
 
     // Order grid candidates by closest aspect ratio to the bright QR region
-    const ratio = bounds.w / Math.max(1, bounds.h);
     const candidates = [
       { cols: 2, rows: 2 },
       { cols: 3, rows: 2 },
+      { cols: 4, rows: 2 },
+      { cols: 5, rows: 2 },
       { cols: 2, rows: 1 },
+      { cols: 3, rows: 1 },
+      { cols: 4, rows: 1 },
+      { cols: 5, rows: 1 },
       { cols: 3, rows: 3 }
     ].sort((a, b) => Math.abs((a.cols / a.rows) - ratio) - Math.abs((b.cols / b.rows) - ratio));
 
-    let best = single && single.data ? [single.data] : [];
     for (const grid of candidates) {
       const res = scanSubGridWithJsQR(ctx, bounds, grid.cols, grid.rows, w, h);
       if (res.length > best.length) {
         best = res;
-        if (res.length >= 2) {
-          lastJsQRGridHint = grid;
-        }
-        // Full grid capacity decoded -> exact match, stop immediately
+        // Full grid capacity decoded -> exact match, remember layout & full bounds
         if (res.length >= grid.cols * grid.rows) {
+          // Only overwrite full-grid hint if this is a multi-row grid or no larger grid hint exists
+          if (!lastJsQRGridHint || !dimsMatch || grid.cols * grid.rows >= lastJsQRGridHint.cols * lastJsQRGridHint.rows) {
+            lastJsQRGridHint = grid;
+            lastJsQRFullBounds = bounds;
+            lastJsQRCanvasDims = { w, h };
+          }
           return best;
         }
       }
