@@ -913,49 +913,158 @@
   });
 
   // =========================================================================
-  // TAB 3: STANDARD QR IMAGE (GENERATE & DECODE)
+  // TAB 3: STANDARD QR IMAGE (AUTO-GRID GENERATE & MULTI-QR DECODE)
   // =========================================================================
+  const sqStageCard = document.getElementById('sq-stage-card');
+  const sqGridBadge = document.getElementById('sq-grid-badge');
+  const sqFullscreenBtn = document.getElementById('sq-fullscreen-btn');
   const sqTextInput = document.getElementById('sq-text-input');
   const sqClearBtn = document.getElementById('sq-clear-btn');
   const sqSize = document.getElementById('sq-size');
+  const sqChunkSize = document.getElementById('sq-chunk-size');
   const sqEcLevel = document.getElementById('sq-ec-level');
+  const sqAutoGrid = document.getElementById('sq-auto-grid');
   const sqFgColor = document.getElementById('sq-fg-color');
   const sqBgColor = document.getElementById('sq-bg-color');
   const sqCanvas = document.getElementById('sq-canvas');
   const sqStage = sqCanvas.parentElement;
+  const sqGenWarning = document.getElementById('sq-gen-warning');
   const sqDownloadBtn = document.getElementById('sq-download-btn');
   const sqCopyImgBtn = document.getElementById('sq-copy-img-btn');
 
-  function renderStandardQR() {
+  let sqRenderSeq = 0;
+
+  function pickAutoGridDims(count) {
+    if (count <= 1) return { cols: 1, rows: 1 };
+    if (count === 2) return { cols: 2, rows: 1 };
+    if (count === 3) return { cols: 3, rows: 1 };
+    if (count === 4) return { cols: 2, rows: 2 };
+    if (count <= 6) return { cols: 3, rows: 2 };
+    if (count <= 8) return { cols: 4, rows: 2 };
+    if (count === 9) return { cols: 3, rows: 3 };
+    if (count === 10) return { cols: 5, rows: 2 };
+    if (count <= 12) return { cols: 4, rows: 3 };
+    return { cols: 5, rows: Math.ceil(count / 5) };
+  }
+
+  async function renderStandardQR() {
+    const seq = ++sqRenderSeq;
     const text = sqTextInput.value;
+    sqGenWarning.classList.add('hidden');
+
     if (!text) {
       sqStage.classList.remove('has-qr');
+      sqGridBadge.classList.add('hidden');
+      sqFullscreenBtn.disabled = true;
       sqDownloadBtn.disabled = true;
       sqCopyImgBtn.disabled = true;
       return;
     }
+
+    const baseSize = Number(sqSize.value) || 768;
+    const chunkSize = Number(sqChunkSize.value) || 550;
+    const ecLevel = sqEcLevel.value;
+    const fgColor = sqFgColor.value;
+    const bgColor = sqBgColor.value;
+    const autoGrid = sqAutoGrid.checked;
+    const utf8Bytes = new TextEncoder().encode(text).length;
+
+    // Short text (or auto-grid disabled): render standard 1x1 QR readable by any phone
+    if (!autoGrid || utf8Bytes <= chunkSize) {
+      try {
+        Protocol.renderQRToCanvas(sqCanvas, text, {
+          size: baseSize,
+          ecLevel,
+          fgColor,
+          bgColor,
+          quietZone: 4
+        });
+        sqStage.classList.add('has-qr');
+        sqGridBadge.textContent = `QR đơn • ${formatBytes(utf8Bytes)}`;
+        sqGridBadge.classList.remove('hidden');
+        sqFullscreenBtn.disabled = false;
+        sqDownloadBtn.disabled = false;
+        sqCopyImgBtn.disabled = false;
+        return;
+      } catch (err) {
+        if (!autoGrid) {
+          sqStage.classList.remove('has-qr');
+          sqGridBadge.classList.add('hidden');
+          sqFullscreenBtn.disabled = true;
+          sqDownloadBtn.disabled = true;
+          sqCopyImgBtn.disabled = true;
+          sqGenWarning.textContent = '⚠️ Nội dung quá dài cho 1 mã QR đơn! Hãy bật "Tự chia lưới khi dài" hoặc dùng tab Tạo QR Video.';
+          sqGenWarning.classList.remove('hidden');
+          return;
+        }
+      }
+    }
+
+    // Long text with Auto Grid ON: encode into QRV1 chunks and render as 1 single Grid image
     try {
-      Protocol.renderQRToCanvas(sqCanvas, text, {
-        size: Number(sqSize.value) || 384,
-        ecLevel: sqEcLevel.value,
-        fgColor: sqFgColor.value,
-        bgColor: sqBgColor.value,
-        quietZone: 4
+      const encoded = await Protocol.encodeTextToFrames(text, {
+        chunkSize,
+        useGzip: true
       });
+      if (seq !== sqRenderSeq) return; // stale async render
+
+      const count = encoded.total;
+      const { cols, rows } = pickAutoGridDims(count);
+      const gridSize = Math.max(baseSize, Math.min(1920, cols * 340));
+      const footerText = count > 1
+        ? `GRID ${cols}×${rows} (${count} MẢNH)   •   ID: ${encoded.sessionId}`
+        : `ID: ${encoded.sessionId}`;
+
+      Protocol.renderQRGridToCanvas(sqCanvas, encoded.frames, {
+        cols,
+        rows,
+        size: gridSize,
+        ecLevel,
+        fgColor,
+        bgColor,
+        quietZone: 4,
+        footerText
+      });
+
+      const compText = encoded.compressed
+        ? `Gzip ${formatBytes(encoded.rawByteLength)} → ${formatBytes(encoded.payloadByteLength)}`
+        : formatBytes(encoded.rawByteLength);
+      sqGridBadge.textContent = count > 1
+        ? `Lưới ${cols}×${rows} • ${count} mảnh • ${compText}`
+        : `QR nén (1 mảnh) • ${compText}`;
+      sqGridBadge.classList.remove('hidden');
+
+      if (count > 15) {
+        sqGenWarning.textContent = `⚠️ Nội dung tạo ra ${count} mảnh (${cols}×${rows}), ảnh sẽ khá nhiều ô — nếu quét khó bạn nên chuyển sang tab "Tạo QR Video".`;
+        sqGenWarning.classList.remove('hidden');
+      }
+
       sqStage.classList.add('has-qr');
+      sqFullscreenBtn.disabled = false;
       sqDownloadBtn.disabled = false;
       sqCopyImgBtn.disabled = false;
     } catch (err) {
       sqStage.classList.remove('has-qr');
+      sqGridBadge.classList.add('hidden');
+      sqFullscreenBtn.disabled = true;
       sqDownloadBtn.disabled = true;
       sqCopyImgBtn.disabled = true;
-      showToast('Nội dung quá dài cho 1 mã QR đơn! Hãy dùng tab "Tạo QR Video".');
+      sqGenWarning.textContent = `❌ Lỗi tạo QR lưới: ${err.message}`;
+      sqGenWarning.classList.remove('hidden');
     }
   }
 
-  [sqTextInput, sqSize, sqEcLevel, sqFgColor, sqBgColor].forEach((el) => {
+  [sqTextInput, sqSize, sqChunkSize, sqEcLevel, sqAutoGrid, sqFgColor, sqBgColor].forEach((el) => {
     el.addEventListener('input', renderStandardQR);
     el.addEventListener('change', renderStandardQR);
+  });
+
+  sqFullscreenBtn.addEventListener('click', async () => {
+    if (!document.fullscreenElement) {
+      await sqStageCard.requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
   });
 
   sqClearBtn.addEventListener('click', () => {
@@ -983,7 +1092,7 @@
     }, 'image/png');
   });
 
-  // Decode Standard QR Image
+  // Decode Standard QR Image (supports both single QR and multi-QR Grid images!)
   const sqDropzone = document.getElementById('sq-dropzone');
   const sqFileInput = document.getElementById('sq-file-input');
   const sqDecodeClearBtn = document.getElementById('sq-decode-clear-btn');
@@ -992,6 +1101,7 @@
   const sqDecodeStatus = document.getElementById('sq-decode-status');
   const sqDecodeOutput = document.getElementById('sq-decode-output');
   const sqDecodeCopyBtn = document.getElementById('sq-decode-copy-btn');
+  const sqDecodeDownloadBtn = document.getElementById('sq-decode-download-btn');
   const sqOpenUrlBtn = document.getElementById('sq-open-url-btn');
 
   const sqImgCanvas = document.createElement('canvas');
@@ -1006,6 +1116,10 @@
     const url = URL.createObjectURL(file);
     sqPreviewImg.src = url;
     sqPreviewWrap.classList.remove('hidden');
+    sqOpenUrlBtn.classList.add('hidden');
+    sqDecodeStatus.className = 'status-banner';
+    sqDecodeStatus.textContent = '🔍 Đang giải mã ảnh QR...';
+    sqDecodeStatus.classList.remove('hidden');
 
     const img = new Image();
     img.onload = async () => {
@@ -1014,29 +1128,94 @@
       const ctx = sqImgCanvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0);
 
-      const decoded = await Protocol.decodeQRFromCanvas(sqImgCanvas, sqImgWorkCanvas);
+      const rawList = await Protocol.decodeAllQRsFromCanvas(sqImgCanvas, sqImgWorkCanvas);
       URL.revokeObjectURL(url);
 
-      if (decoded) {
-        sqDecodeOutput.value = decoded;
-        sqDecodeCopyBtn.disabled = false;
-        sqDecodeStatus.className = 'status-banner success';
-        sqDecodeStatus.textContent = '✅ Giải mã ảnh QR thành công!';
-        sqDecodeStatus.classList.remove('hidden');
-
-        if (/^https?:\/\/\S+$/i.test(decoded.trim())) {
-          sqOpenUrlBtn.href = decoded.trim();
-          sqOpenUrlBtn.classList.remove('hidden');
-        } else {
-          sqOpenUrlBtn.classList.add('hidden');
-        }
-      } else {
+      if (rawList.length === 0) {
         sqDecodeOutput.value = '';
         sqDecodeCopyBtn.disabled = true;
-        sqOpenUrlBtn.classList.add('hidden');
+        sqDecodeDownloadBtn.disabled = true;
         sqDecodeStatus.className = 'status-banner error';
         sqDecodeStatus.textContent = '❌ Không tìm thấy mã QR hợp lệ trong ảnh này.';
-        sqDecodeStatus.classList.remove('hidden');
+        return;
+      }
+
+      // Check if image contains QRV1 grid frames
+      const sessions = new Map();
+      const plainQRs = [];
+      for (const raw of rawList) {
+        const parsed = Protocol.parseFrame(raw);
+        if (parsed) {
+          let sess = sessions.get(parsed.sessionId);
+          if (!sess) {
+            sess = {
+              meta: {
+                sessionId: parsed.sessionId,
+                total: parsed.total,
+                flag: parsed.flag,
+                crc: parsed.crc
+              },
+              chunks: new Map()
+            };
+            sessions.set(parsed.sessionId, sess);
+          }
+          sess.chunks.set(parsed.index, parsed.data);
+        } else {
+          plainQRs.push(raw);
+        }
+      }
+
+      if (sessions.size > 0) {
+        // Pick the most complete QRV1 session in the image
+        let bestSess = null;
+        for (const sess of sessions.values()) {
+          if (!bestSess || sess.chunks.size > bestSess.chunks.size) bestSess = sess;
+        }
+        const { meta, chunks } = bestSess;
+        if (chunks.size === meta.total) {
+          try {
+            const result = await Protocol.reassembleFrames(chunks, meta);
+            sqDecodeOutput.value = result.text;
+            sqDecodeCopyBtn.disabled = false;
+            sqDecodeDownloadBtn.disabled = false;
+            sqDecodeStatus.className = result.crcValid ? 'status-banner success' : 'status-banner warning';
+            sqDecodeStatus.textContent = result.crcValid
+              ? `✅ Giải mã lưới QR hoàn chỉnh (${meta.total}/${meta.total} mảnh • ${formatBytes(result.byteLength)} • CRC32 hợp lệ)!`
+              : `⚠️ Đã ghép đủ ${meta.total}/${meta.total} mảnh nhưng CRC32 không khớp.`;
+          } catch (err) {
+            sqDecodeOutput.value = '';
+            sqDecodeCopyBtn.disabled = true;
+            sqDecodeDownloadBtn.disabled = true;
+            sqDecodeStatus.className = 'status-banner error';
+            sqDecodeStatus.textContent = `❌ Lỗi ghép dữ liệu lưới QR: ${err.message}`;
+          }
+        } else {
+          const missing = [];
+          for (let i = 1; i <= meta.total; i++) {
+            if (!chunks.has(i)) missing.push(i);
+          }
+          sqDecodeOutput.value = '';
+          sqDecodeCopyBtn.disabled = true;
+          sqDecodeDownloadBtn.disabled = true;
+          sqDecodeStatus.className = 'status-banner warning';
+          sqDecodeStatus.textContent = `⚠️ Mới đọc được ${chunks.size}/${meta.total} mảnh QR (thiếu mảnh: ${missing.join(', ')}). Hãy chụp ảnh rõ nét hơn hoặc bật Toàn màn hình trước khi chụp.`;
+        }
+        return;
+      }
+
+      // Standard plain QR(s)
+      const combined = plainQRs.join('\n\n---\n\n');
+      sqDecodeOutput.value = combined;
+      sqDecodeCopyBtn.disabled = false;
+      sqDecodeDownloadBtn.disabled = false;
+      sqDecodeStatus.className = 'status-banner success';
+      sqDecodeStatus.textContent = plainQRs.length > 1
+        ? `✅ Giải mã thành công ${plainQRs.length} mã QR trong ảnh!`
+        : '✅ Giải mã ảnh QR thành công!';
+
+      if (plainQRs.length === 1 && /^https?:\/\/\S+$/i.test(combined.trim())) {
+        sqOpenUrlBtn.href = combined.trim();
+        sqOpenUrlBtn.classList.remove('hidden');
       }
     };
     img.src = url;
@@ -1082,6 +1261,7 @@
     sqDecodeStatus.classList.add('hidden');
     sqDecodeOutput.value = '';
     sqDecodeCopyBtn.disabled = true;
+    sqDecodeDownloadBtn.disabled = true;
     sqOpenUrlBtn.classList.add('hidden');
   });
 
@@ -1089,5 +1269,16 @@
     if (!sqDecodeOutput.value) return;
     await navigator.clipboard.writeText(sqDecodeOutput.value);
     showToast('Đã copy nội dung QR!');
+  });
+
+  sqDecodeDownloadBtn.addEventListener('click', () => {
+    if (!sqDecodeOutput.value) return;
+    const blob = new Blob([sqDecodeOutput.value], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `decoded-qr-${Date.now()}.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
   });
 })();

@@ -400,6 +400,12 @@ body {
   display: none;
 }
 
+#sq-stage-card:fullscreen .code-textarea,
+#sq-stage-card:fullscreen .settings-grid,
+#sq-stage-card:fullscreen .status-banner {
+  display: none;
+}
+
 /* Player controls */
 .player-controls {
   display: flex;

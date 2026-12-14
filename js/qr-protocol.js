@@ -486,7 +486,9 @@
       { cols: 3, rows: 1 },
       { cols: 4, rows: 1 },
       { cols: 5, rows: 1 },
-      { cols: 3, rows: 3 }
+      { cols: 3, rows: 3 },
+      { cols: 4, rows: 3 },
+      { cols: 5, rows: 3 }
     ].sort((a, b) => Math.abs((a.cols / a.rows) - ratio) - Math.abs((b.cols / b.rows) - ratio));
 
     for (const grid of candidates) {

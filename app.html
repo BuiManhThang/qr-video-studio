@@ -291,28 +291,46 @@
       <!-- ==================== TAB 3: STANDARD QR IMAGE ==================== -->
       <section id="tab-standard-qr" class="tab-panel">
         <div class="grid-2col">
-          <!-- Left: Generate Standard QR -->
-          <div class="card">
+          <!-- Left: Generate Standard QR (auto-grid for long text) -->
+          <div class="card stage-card" id="sq-stage-card">
             <div class="card-header">
-              <h2>Tạo ảnh QR thông thường</h2>
-              <button id="sq-clear-btn" class="btn btn-sm btn-ghost">Xóa</button>
+              <h2>Tạo ảnh QR (tự chia lưới khi dài)</h2>
+              <div class="header-actions">
+                <span id="sq-grid-badge" class="badge hidden"></span>
+                <button id="sq-fullscreen-btn" class="btn btn-sm btn-ghost" disabled title="Phóng to toàn màn hình để chụp ảnh dễ hơn">
+                  ⛶ Toàn màn hình
+                </button>
+                <button id="sq-clear-btn" class="btn btn-sm btn-ghost">Xóa</button>
+              </div>
             </div>
 
             <textarea
               id="sq-text-input"
               class="code-textarea"
               rows="5"
-              placeholder="Nhập nội dung, đường dẫn URL, Wi-Fi, ghi chú..."
+              placeholder="Nhập nội dung ngắn (URL, Wi-Fi...) hoặc văn bản dài (sẽ tự động gom thành 1 ảnh lưới QR để chụp 1 phát)..."
             ></textarea>
 
             <div class="settings-grid">
               <label class="field">
                 <span>Kích thước ảnh</span>
                 <select id="sq-size">
-                  <option value="256">256 × 256 px</option>
-                  <option value="384" selected>384 × 384 px</option>
-                  <option value="512">512 × 512 px</option>
-                  <option value="768">768 × 768 px</option>
+                  <option value="384">384 px (QR đơn gọn)</option>
+                  <option value="512">512 px (Tiêu chuẩn)</option>
+                  <option value="768" selected>768 px (Khuyên dùng)</option>
+                  <option value="1280">1280 px (HD / Lưới nét)</option>
+                  <option value="1600">1600 px (Lưới lớn)</option>
+                  <option value="1920">1920 px (Full HD)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Độ dài mỗi ô (khi chia lưới)</span>
+                <select id="sq-chunk-size">
+                  <option value="350">350 ký tự (Cực dễ quét)</option>
+                  <option value="550" selected>550 ký tự (Cân bằng)</option>
+                  <option value="850">850 ký tự (Chứa nhiều hơn)</option>
+                  <option value="1200">1200 ký tự (Mật độ cao)</option>
                 </select>
               </label>
 
@@ -326,6 +344,15 @@
                 </select>
               </label>
 
+              <div class="field toggles-field">
+                <span>Tùy chọn</span>
+                <div class="toggle-group">
+                  <label class="checkbox-label" title="Tự động chia thành lưới nhiều mã QR khi nội dung dài">
+                    <input type="checkbox" id="sq-auto-grid" checked /> Tự chia lưới khi dài
+                  </label>
+                </div>
+              </div>
+
               <label class="field">
                 <span>Màu mã QR</span>
                 <input type="color" id="sq-fg-color" value="#000000" />
@@ -338,12 +365,14 @@
             </div>
 
             <div class="qr-stage qr-stage-sm">
-              <canvas id="sq-canvas" width="384" height="384"></canvas>
+              <canvas id="sq-canvas" width="512" height="512"></canvas>
               <div id="sq-empty-state" class="empty-state">
                 <div class="empty-icon">▦</div>
                 <p>Nhập nội dung phía trên để tạo QR ngay lập tức</p>
               </div>
             </div>
+
+            <div id="sq-gen-warning" class="status-banner warning hidden"></div>
 
             <div class="action-row">
               <button id="sq-download-btn" class="btn btn-primary" disabled>💾 Tải ảnh PNG</button>
@@ -381,6 +410,7 @@
 
             <div class="action-row">
               <button id="sq-decode-copy-btn" class="btn btn-primary" disabled>📋 Copy nội dung</button>
+              <button id="sq-decode-download-btn" class="btn btn-secondary" disabled>💾 Tải .txt</button>
               <a id="sq-open-url-btn" class="btn btn-success hidden" target="_blank" rel="noopener noreferrer">
                 ↗ Mở liên kết
               </a>
